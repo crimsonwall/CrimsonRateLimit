@@ -1,6 +1,6 @@
 <zapaddon>
     <name>CrimsonRateLimit</name>
-    <version>0.1.0</version>
+    <version>0.1.1</version>
     <status>beta</status>
     <description>Adaptive 429-aware request pacing for ZAP scans.</description>
     <author>Renico Koen / CrimsonWall</author>
