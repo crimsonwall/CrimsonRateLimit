@@ -1,0 +1,75 @@
+# Changelog
+
+## Unreleased
+
+- Deep ZAP integration/detection pass: ZAP event-bus publisher (`crimsonratelimit` publisher with
+  host/probe events), Jump-to-History for latest triggering message, opt-in predictive pacing
+  from RateLimit/X-RateLimit budget headers, opt-in bounded active preflight probing (manual,
+  auto and API) with safety gates, history-id tracking, and research document
+  `rate-limit-research.md`.
+- Added a persistent live host-detail/timeline pane (delay chart with event markers and hover
+  tooltips, live recent-events list, quick actions), optional ZAP informational alerts, optional
+  non-modal status-panel/footer notifications, and Spanish/French/German localization bundles
+  with MessageFormat placeholder tests.
+- Further improvements: settings import/export (.properties), per-host manual delay/cooldown
+  override (context menu + API `setHostOverride`), strict compiler warnings (`-Xlint:all`,
+  `-Werror`) and concurrency/API/settings tests.
+- Follow-up improvements: wakeable condition-based pacing waits (immediate reaction to
+  signal/cooldown/decay/policy/pause/reset/exclusion), bounded diagnostic event log with per-host
+  recent events in the details dialog and new `events` API view, persistent excluded-host list
+  with wildcard support and context-menu Exclude Host action, and API tests.
+- Second UI/usability pass: filter-aware empty states, removed duplicate active filter, clear
+  filters action, dynamic context-menu pause/resume label, disabled actions with no hosts, export
+  overwrite confirmation, accessible names, hidden-panel timer pause, reduced table churn,
+  preset-change confirmation, live preset-rules preview, deterministic quick-add codes, decay
+  divisor minimum fix and disabled reset-to-preset for Custom profile.
+- Fixed cooldown enforcement for already-waiting requests: waits are re-validated in short
+  slices and recalculated when a signal/cooldown, decay, policy change, pause, reset, disable or
+  idle eviction invalidates the reservation.
+- Added three-way response outcomes (signal / healthy success / neutral): errors, Cloudflare
+  challenges and unrelated 4xx/5xx no longer decay or cancel cooldowns; in-flight responses and
+  unthrottled initiator responses cannot erase a signal; clean responses never decay during an
+  active cooldown.
+- Coalesced concurrent 429 bursts by request generation so one burst causes one backoff step.
+- Fixed preset delay floors (min delay is now genuinely below initial delay; leaky bucket no
+  longer disarms on its first decay step) and re-clamp live state on policy changes.
+- Added conditional trigger rules (`CODE|Header|value`, `CODE|body|text`), vendor-specific preset
+  rules (AWS WAF 403, nginx 503, Cloudflare 403/503), strict validation, RateLimit-Reset fallback,
+  Retry-After-as-signal and RateLimit-Remaining proactive detection, legacy HTTP-date parsing,
+  expanded vendor fingerprinting with suggested presets.
+- Added observe-only mode, scope-only pacing, manual/proxy detection toggle, idle armed-host
+  eviction and notification, per-host pause/resume, volatile config flags, history-tagging gating
+  and deferred retry, unload/session-listener cleanup and stale-panel-update protection.
+- Redesigned the status panel: live timer refresh, summary cards, colored state badges, human
+  timestamps/durations, recovery and last-code columns, enable toggle, search/filter, multi-select
+  pause/reset/clear-with-confirmation, context menu, details dialog, CSV/JSON export, header
+  tooltips, correct INSERT/DELETE table events and an empty state.
+- Redesigned the options panel into tabs with preset descriptions/status, unit-aware previews,
+  backoff timeline preview, dependency-aware enablement, strict validation, quick code buttons,
+  custom rules, reset defaults and logical grouping.
+- Expanded the ZAP API with config view and setObserveOnly/setHostPaused/setProfile/
+  setTriggerCodes/setOption actions, proper unknown-host errors and API message descriptions.
+- Added logging on arm/cooldown/disarm/reset transitions and expanded unit tests.
+
+## 0.1.0 (2026-09-17)
+
+Initial release.
+
+- Adaptive per-host request pacing for automated initiators (active scan, spiders, fuzzer,
+  forced browse, param digger, token generator, access control), driven by observed rate-limit
+  responses (429 by default; configurable trigger codes).
+- AIMD controller: arm on first signal, multiplicative backoff with cap, staged decay after a
+  success streak, full disarm at the floor.
+- Hard cooldown windows honoring `Retry-After` (delta-seconds and HTTP-date forms) with
+  multiplier and cap, plus a fallback cooldown for responses without the header.
+- Vendor-researched timing presets: Balanced, Penalty Box (Cloudflare/F5 DoS), Sliding Window
+  (AWS WAF), Leaky Bucket (nginx/F5 token bucket).
+- Cloudflare challenge pages (`cf-mitigated`) excluded from rate-limit classification.
+- Vendor fingerprinting (Cloudflare, AWS WAF, Imperva, Akamai, CloudFront, F5) surfaced in the
+  status panel, logs, and API.
+- Slot-reservation pacing that serializes multi-threaded scanners into one paced client, with
+  configurable jitter.
+- Status panel with per-host state table, reset/clear actions, and history tagging of
+  rate-limited entries.
+- ZAP API: `status`/`hosts`/`host` views; `setEnabled`/`resetHost`/`resetAll` actions.
+- Session changes clear all adaptive state; idle unarmed hosts are evicted automatically.

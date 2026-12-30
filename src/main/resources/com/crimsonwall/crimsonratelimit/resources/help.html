@@ -1,0 +1,60 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>CrimsonRateLimit Help</title>
+</head>
+<body>
+<h1>CrimsonRateLimit</h1>
+<h2>Overview</h2>
+<p>CrimsonRateLimit is a ZAP add-on that watches responses for <strong>rate-limit signals</strong> (HTTP 429 by default, plus configurable conditional rules) and <strong>adaptively increases the spacing between automated scan requests</strong> — per host — until the rate limiting clears. Healthy responses decay the spacing until the host returns to full speed.</p>
+<p>Nothing is paced until a rate-limit response or a configured proactive header is observed. The add-on supports observe-only mode (detect and tag without pacing), per-host pause/reset, and conditional vendor rules so adding 403/503 does not throttle unrelated application errors.</p>
+
+<h2>How It Works</h2>
+<ol>
+<li><strong>Detection</strong> — every response is classified as a signal, a healthy success (2xx/3xx) or neutral. Neutral responses (errors, Cloudflare challenges carrying <code>cf-mitigated</code>, unrelated 4xx/5xx) neither trigger nor relax throttling. Conditional rules can require a header or body substring (for example <code>403 + x-amzn-waf-action: block</code> or <code>503 + Server: nginx</code>). <code>RateLimit-Remaining: 0</code> can trigger proactive pacing.</li>
+<li><strong>Arming / backoff</strong> — the first signal on a host arms it with the initial delay and, when present, a <code>Retry-After</code> cooldown. Further signals grow the delay up to a cap. Concurrent 429s from requests already in flight are coalesced into one backoff step instead of multiplying per response.</li>
+<li><strong>Pacing</strong> — before an in-scope automated request the sender thread reserves a slot and sleeps in short re-validating slices. If a new cooldown, decay, policy change, pause, reset or disable invalidates the reservation, the wait is recalculated instead of sending with a stale delay.</li>
+<li><strong>Cooldown</strong> — <code>Retry-After</code> (delta-seconds or HTTP-date, including obsolete date forms) or the fallback opens a hard cooldown capped by the policy. Clean responses never cancel or decay an active cooldown. <code>RateLimit-Reset</code> / <code>X-RateLimit-Reset</code> are used when <code>Retry-After</code> is absent.</li>
+<li><strong>Recovery</strong> — after N healthy responses from post-signal requests the delay decays one step; reaching the floor disarms the host. Idle hosts are relaxed and forgotten after the idle eviction horizon so an abandoned scan cannot leave a host throttled forever.</li>
+</ol>
+
+<h2>Presets and Trigger Rules</h2>
+<table border="1" cellpadding="4">
+<tr><th>Preset</th><th>Vendors</th><th>Behavior &amp; trigger rules</th></tr>
+<tr><td><strong>Balanced</strong></td><td>Unknown / mixed</td><td>Middle-ground exponential backoff with Retry-After honored; 429.</td></tr>
+<tr><td><strong>Penalty Box</strong></td><td>Cloudflare, F5 DoS, Imperva</td><td>Waits out announced penalty windows; 429 plus Cloudflare-qualified 403/503 rules, long cooldown cap.</td></tr>
+<tr><td><strong>Sliding Window</strong></td><td>AWS WAF, API Gateway</td><td>Sticky recovery; 429 plus conditional 403 + <code>x-amzn-waf-action</code> and API Gateway rules.</td></tr>
+<tr><td><strong>Leaky Bucket</strong></td><td>nginx <code>limit_req</code>, token buckets</td><td>Fast adaptation; 429 plus conditional 503 + <code>Server: nginx</code> and API Gateway rules.</td></tr>
+</table>
+<p>Custom rules use one rule per line or semicolon separation: <code>CODE</code>, <code>CODE|Header|value</code> or <code>CODE|body|text</code>; for example <code>403|x-amzn-waf-action|block</code>. Rules can be edited under Detection alongside the unconditional status-code list.</p>
+<p>Phantom 429s (for example Akamai anti-bot) never clear; the capped maximum delay means the scan degrades but keeps running.</p>
+
+<h2>Options (Tools → Options → CrimsonRateLimit)</h2>
+<ul>
+<li><strong>General</strong> — enable, observe-only mode, preset selector with description and "matches/customised" status, reset-to-preset/defaults, settings import/export (.properties), history tagging, optional ZAP informational alerts and non-modal notifications.</li>
+<li><strong>Detection</strong> — unconditional status codes with quick-add buttons, custom conditional rules, vendor preset rules toggle, Retry-After trigger, RateLimit-Remaining trigger, opt-in predictive pacing from RateLimit / X-RateLimit budget headers, manual/proxy detection toggle.</li>
+<li><strong>Targets</strong> — scanners, spiders, manual/proxy/scripts, scope-only pacing, and a persistent excluded-host list (<code>host:port</code>, hostname, or <code>*.example.com</code>). Authentication, update checks and OAST callbacks are intentionally never paced.</li>
+<li><strong>Timing &amp; Recovery</strong> — initial/max/min delay with human-readable previews, multiplier, success threshold, decay divisor, live backoff timeline preview and relationship validation.</li>
+<li><strong>Cooldown</strong> — honor Retry-After with multiplier, cap/fallback with previews, jitter; dependent fields disable automatically.</li>
+<li><strong>Active Probing</strong> — explicit opt-in bounded preflight probe (off by default): HEAD/OPTIONS/GET, request budget/interval, auto-probe and auto-pace options with an authorization warning.</li>
+<li><strong>Advanced</strong> — idle eviction horizon; all settings persist in ZAP's <code>config.xml</code>.</li>
+</ul>
+
+<h2>Status Panel</h2>
+<p>The <strong>CrimsonRateLimit</strong> tab shows live summary cards (tracked hosts, throttled, cooling, signals, paced requests) and one row per host with a colored state badge (Not throttled / Throttled / Cooling / Paused), current delay, countdown cooldown, recovery streak, signal and paced-request counts, relative last-signal time, vendor (with suggested preset tooltip) and last status code. A timer keeps countdowns and relative times up to date. Below the table, a persistent live host-detail pane shows the selected host's metrics, a painted adaptive-delay timeline with hoverable event markers, and a recent-events list, with pause/reset/override shortcuts.</p>
+<p>Optional ZAP informational alerts and non-modal notifications (status-panel banner and ZAP footer message) can be enabled in Options → General. UI messages are available in English, Spanish, French and German (English fallback for untranslated keys). State transitions and probe results are published on ZAP's event bus under publisher <code>crimsonratelimit</code>.</p>
+<p><strong>Opt-in active preflight probing</strong> (off by default) sends a bounded series of HEAD/OPTIONS/GET requests and stops at the first rate-limit signal or exhausted quota. Enable it under Active Probing only when authorized; it can also be triggered from the host context menu or <code>probeUrl</code> API action.</p>
+<p>Use the <strong>Throttling</strong> toggle to enable/disable without opening Options. Filter by host/vendor or state (with Clear Filters), pause/resume or reset selected hosts, override a host's delay/cooldown, run an opt-in preflight probe, open the triggering message in History, persist an exclusion via the context menu, clear all (with confirmation), double-click or use the context menu for details (including recent host events)/copy host, and export host state as CSV or JSON with overwrite confirmation. Evicted hosts disappear automatically; dedicated empty states explain both "no hosts yet" and "no filter matches".</p>
+
+<h2>ZAP API (prefix <code>crimsonratelimit</code>)</h2>
+<ul>
+<li>Views: <code>status</code>, <code>hosts</code>, <code>host?host=</code>, <code>config</code>, <code>events?host=</code>.</li>
+<li>Actions: <code>setEnabled?enabled=</code>, <code>setObserveOnly?observeOnly=</code>, <code>resetHost?host=</code>, <code>resetAll</code>, <code>setHostPaused?host=&amp;paused=</code>, <code>setHostOverride?host=&amp;delayMs=&amp;cooldownMs=</code>, <code>probeUrl?url=</code> (requires probing enabled), <code>setProfile?profile=</code>, <code>setTriggerCodes?codes=</code>, <code>setOption?name=&amp;value=</code>.</li>
+</ul>
+
+<h2>History Tagging and Relationship to Static Rate Limits</h2>
+<p>Rate-limited history entries can be tagged <code>CrimsonRateLimit</code> (tagging is skipped while the add-on is disabled and retries briefly if ZAP attaches the history reference after the response callback).</p>
+<p>ZAP's <code>network</code> add-on ships static per-host rate limits. CrimsonRateLimit is complementary: it changes nothing until a signal is observed, then auto-tunes per host. If both are configured, both apply (the effective rate is the slower of the two).</p>
+</body>
+</html>
