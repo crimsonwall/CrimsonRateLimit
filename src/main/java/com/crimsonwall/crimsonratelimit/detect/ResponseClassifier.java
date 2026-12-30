@@ -110,9 +110,6 @@ public final class ResponseClassifier {
         }
 
         long retryAfter = RetryAfterParser.parse(getHeader(header, "Retry-After"), nowMillis);
-        if (retryAfter == RateLimitSignal.NO_RETRY_AFTER) {
-            retryAfter = retryAfterFromResetHeaders(header, nowMillis);
-        }
 
         String inspectedBody = body;
         if (inspectedBody != null && inspectedBody.length() > MAX_BODY_INSPECTION_CHARS) {
@@ -139,6 +136,10 @@ public final class ResponseClassifier {
                                 || isZero(getHeader(header, "X-RateLimit-Remaining")));
 
         if (matched || retryAfterSignal || quotaExhausted) {
+            // Many APIs send a reset header on every response. It only sets the wait length.
+            if (retryAfter == RateLimitSignal.NO_RETRY_AFTER) {
+                retryAfter = retryAfterFromResetHeaders(header, nowMillis);
+            }
             return RateLimitSignal.limited(statusCode, retryAfter, identifyVendor(header));
         }
 

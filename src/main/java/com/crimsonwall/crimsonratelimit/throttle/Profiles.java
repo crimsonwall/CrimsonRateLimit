@@ -60,18 +60,20 @@ public final class Profiles {
         // Sensible middle ground: exponential backoff with Retry-After honored, moderate caps.
         map.put(BALANCED, baseBuilder().build());
         // Cloudflare mitigation timeout / F5 prevention duration: requests are blocked wholesale
-        // for a fixed period, so wait out the announced ban and resume slowly. 403/503 only count
-        // as signals when Cloudflare fingerprint headers are present.
+        // for a fixed period, so wait out the announced ban and resume slowly. Cloudflare adds its
+        // headers to all responses, so a 403/503 needs a block marker or Retry-After.
         map.put(
                 PENALTY_BOX,
                 baseBuilder()
                         .triggerRules(
                                 List.of(
                                         TriggerRule.status(429),
-                                        TriggerRule.header(403, "Cf-Ray", ""),
-                                        TriggerRule.header(403, "Server", "cloudflare"),
-                                        TriggerRule.header(503, "Cf-Ray", ""),
-                                        TriggerRule.header(503, "Server", "cloudflare")))
+                                        TriggerRule.body(403, "error code: 1015"),
+                                        TriggerRule.body(403, "you are being rate limited"),
+                                        TriggerRule.header(403, "Retry-After", ""),
+                                        TriggerRule.body(503, "error code: 1015"),
+                                        TriggerRule.body(503, "you are being rate limited"),
+                                        TriggerRule.header(503, "Retry-After", "")))
                         .initialDelayMs(1_000)
                         .maxDelayMs(600_000)
                         .minDelayMs(25)

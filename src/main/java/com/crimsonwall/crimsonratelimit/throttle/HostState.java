@@ -222,12 +222,12 @@ public final class HostState {
             long cooldown = cooldownFor(policy, signal);
             if (cooldown > 0) {
                 banUntil = Math.max(banUntil, now + cooldown);
-                nextAllowedAt = Math.max(nextAllowedAt, banUntil);
             }
-            // Stretch any already-reserved next slot to the new spacing as well.
-            if (nextAllowedAt > now) {
-                nextAllowedAt = Math.max(nextAllowedAt, now + currentDelayMs);
-            }
+            // Waiting threads reserve again, so replace their queued slots with one new spacing.
+            nextAllowedAt =
+                    nextAllowedAt > now
+                            ? Math.max(banUntil, now + currentDelayMs)
+                            : Math.max(nextAllowedAt, banUntil);
             version++;
             lock.notifyAll();
         }
@@ -364,7 +364,8 @@ public final class HostState {
             currentDelayMs = delayMs <= 0 ? 0 : policy.clampDelay(delayMs);
             long cooldown = Math.max(0, Math.min(cooldownMs, 86_400_000L));
             banUntil = cooldown <= 0 ? 0 : now + cooldown;
-            nextAllowedAt = Math.max(nextAllowedAt, banUntil);
+            // Waiting threads reserve again, so drop their old slots.
+            nextAllowedAt = Math.max(now, banUntil);
             if (currentDelayMs <= 0 && banUntil <= now) {
                 nextAllowedAt = 0;
             }
@@ -414,12 +415,12 @@ public final class HostState {
                 }
                 if (cooldown > 0 && banUntil < now + cooldown) {
                     banUntil = Math.max(banUntil, now + cooldown);
-                    nextAllowedAt = Math.max(nextAllowedAt, banUntil);
                     changed = true;
                 }
                 successStreak = 0;
                 lastActivityAt = now;
                 if (changed) {
+                    nextAllowedAt = Math.max(now, banUntil);
                     version++;
                     lock.notifyAll();
                 }
@@ -436,6 +437,7 @@ public final class HostState {
             recommended = policy.clampDelay(recommended);
             if (currentDelayMs <= 0 || recommended > currentDelayMs) {
                 currentDelayMs = recommended;
+                nextAllowedAt = Math.max(now, banUntil);
                 lastActivityAt = now;
                 version++;
                 lock.notifyAll();

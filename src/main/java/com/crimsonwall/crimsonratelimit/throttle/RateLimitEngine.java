@@ -237,6 +237,19 @@ public final class RateLimitEngine {
         handleResponse(host, signal, requestSentAt, true, successEligible);
     }
 
+    /**
+     * Returns whether an error status shows that the server accepted the request rate. A scan
+     * gets mostly 404, 400 or 401, so these must let the delay decay. 403, 408, 425 and 429 can
+     * mean a block. A 5xx status can mean overload. The configured trigger codes are left out.
+     */
+    private boolean isOrdinaryError(int status) {
+        if (policy.triggerCodes.contains(status)) {
+            return false;
+        }
+        return status >= 400 && status < 500
+                && status != 403 && status != 408 && status != 425 && status != 429;
+    }
+
     private void handleResponse(
             String host,
             RateLimitSignal signal,
@@ -301,7 +314,8 @@ public final class RateLimitEngine {
                         after.currentDelayMs());
             }
             fireHostUpdated(after);
-        } else if (signal.outcome() == RateLimitSignal.Outcome.SUCCESS) {
+        } else if (signal.outcome() == RateLimitSignal.Outcome.SUCCESS
+                || isOrdinaryError(signal.statusCode())) {
             if (!successEligible) {
                 sweepIfDue();
                 return;
@@ -342,7 +356,7 @@ public final class RateLimitEngine {
                 fireHostUpdated(after);
             }
         }
-        // NEUTRAL responses deliberately change nothing.
+        // Other neutral responses (blocks, challenges, gateway errors) change nothing.
         sweepIfDue();
     }
 

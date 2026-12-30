@@ -931,7 +931,7 @@ public class CrimsonRateLimitPanel extends AbstractPanel implements EngineListen
         if (service == null) {
             return;
         }
-        String url = buildProbeUrl(host);
+        String url = extension.getScheme(host) + "://" + host + "/";
         extension.showNotification(
                 Constant.messages.getString(
                         "crimsonratelimit.panel.probe.started",
@@ -939,26 +939,6 @@ public class CrimsonRateLimitPanel extends AbstractPanel implements EngineListen
                         config.getProbeRequests(),
                         config.getProbeMethod()));
         service.runAsync(url, this::showProbeResult);
-    }
-
-    private static String buildProbeUrl(String host) {
-        String scheme = "http";
-        String port = "";
-        if (host.startsWith("[")) {
-            int end = host.indexOf(']');
-            if (end > 0 && end + 2 < host.length()) {
-                port = host.substring(end + 2);
-            }
-        } else {
-            int colon = host.lastIndexOf(':');
-            if (colon > 0) {
-                port = host.substring(colon + 1);
-            }
-        }
-        if ("443".equals(port) || "8443".equals(port)) {
-            scheme = "https";
-        }
-        return scheme + "://" + host + "/";
     }
 
     private void showProbeResult(ProbeResult result) {

@@ -17,6 +17,7 @@
  */
 package com.crimsonwall.crimsonratelimit;
 
+import com.crimsonwall.crimsonratelimit.alert.CrimsonAlertHelper;
 import com.crimsonwall.crimsonratelimit.api.CrimsonRateLimitAPI;
 import com.crimsonwall.crimsonratelimit.config.CrimsonRateLimitParam;
 import com.crimsonwall.crimsonratelimit.events.CrimsonEventPublisher;
@@ -31,6 +32,8 @@ import com.crimsonwall.crimsonratelimit.ui.OptionsCrimsonRateLimitPanel;
 import java.net.URI;
 import java.net.URL;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import javax.swing.ImageIcon;
 import org.apache.commons.httpclient.URIException;
 import org.apache.logging.log4j.LogManager;
@@ -43,6 +46,9 @@ import org.parosproxy.paros.extension.OptionsChangedListener;
 import org.parosproxy.paros.model.Session;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
+import org.zaproxy.zap.ZAP;
+import org.zaproxy.zap.eventBus.EventConsumer;
+import org.zaproxy.zap.model.ScanEventPublisher;
 import org.zaproxy.zap.utils.DisplayUtils;
 
 /**
@@ -61,6 +67,16 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
 
     /** Host key used when a message URI cannot be resolved. */
     public static final String UNKNOWN_HOST = "unknown";
+
+    private static final String ASCAN_PUBLISHER =
+            "org.zaproxy.zap.extension.ascan.ActiveScanEventPublisher";
+    private static final String SPIDER_PUBLISHER =
+            "org.zaproxy.addon.spider.SpiderEventPublisher";
+    private static final int MAX_SCHEMES = 10_000;
+
+    // Scheme by host key, for the probe action in the panel.
+    private final Map<String, String> schemes = new ConcurrentHashMap<>();
+    private volatile EventConsumer scanStopConsumer;
 
     /** The i18n prefix. */
     protected static final String PREFIX = "crimsonratelimit";
@@ -108,6 +124,7 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         this.senderListener = new RateLimitSenderListener(this);
         extensionHook.addHttpSenderListener(senderListener);
         this.extensionHookRef = extensionHook;
+        registerScanStopConsumer();
 
         // Reset all per-host state when the session changes.
         this.sessionListener =
@@ -122,6 +139,8 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
                         if (probes != null) {
                             probes.clear();
                         }
+                        schemes.clear();
+                        CrimsonAlertHelper.resetDeduplication();
                     }
 
                     @Override
@@ -143,7 +162,7 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
 
                     @Override
                     public void sessionModeChanged(Control.Mode mode) {
-                        // No action: throttling applies in all modes.
+                        // The listener reads the mode in its wait loop.
                     }
                 };
         extensionHook.addSessionListener(sessionListener);
@@ -175,6 +194,47 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         }
 
         LOGGER.info("CrimsonRateLimit extension hooked successfully");
+    }
+
+    /** Ends the pacing waits of a scan when ZAP reports that the scan stopped. */
+    private void registerScanStopConsumer() {
+        scanStopConsumer =
+                event -> {
+                    RateLimitSenderListener listener = senderListener;
+                    if (listener == null) {
+                        return;
+                    }
+                    if (event.getPublisher().getPublisherName().startsWith(ASCAN_PUBLISHER)) {
+                        listener.releaseScannerWaits();
+                    } else {
+                        listener.releaseSpiderWaits();
+                    }
+                };
+        for (String publisher : new String[] {ASCAN_PUBLISHER, SPIDER_PUBLISHER}) {
+            ZAP.getEventBus()
+                    .registerConsumer(
+                            scanStopConsumer, publisher, ScanEventPublisher.SCAN_STOPPED_EVENT);
+        }
+    }
+
+    /**
+     * Returns the current ZAP mode.
+     *
+     * @return the mode, or {@code null} when ZAP is not running
+     */
+    public Control.Mode getZapMode() {
+        Control control = Control.getSingleton();
+        return control != null ? control.getMode() : null;
+    }
+
+    /**
+     * Returns the URL scheme that was last used for a host key.
+     *
+     * @param host the host key
+     * @return "http" or "https"
+     */
+    public String getScheme(String host) {
+        return schemes.getOrDefault(host, host.endsWith(":443") ? "https" : "http");
     }
 
     /**
@@ -218,6 +278,9 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         }
         if (senderListener != null) {
             HttpSender.removeListener(senderListener);
+        }
+        if (scanStopConsumer != null) {
+            ZAP.getEventBus().unregisterConsumer(scanStopConsumer);
         }
         RateLimitEngine currentEngine = engine;
         CrimsonNotifier currentNotifier = notifier;
@@ -407,7 +470,12 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
                     default -> port = 80;
                 }
             }
-            return host + ":" + port;
+            String key = host + ":" + port;
+            String scheme = uri.getScheme();
+            if (scheme != null && schemes.size() < MAX_SCHEMES) {
+                schemes.put(key, scheme.equalsIgnoreCase("https") ? "https" : "http");
+            }
+            return key;
         } catch (URIException | RuntimeException e) {
             return UNKNOWN_HOST;
         }

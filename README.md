@@ -19,8 +19,9 @@ full speed with effectively zero overhead.
 ## How it works
 
 1. **Detect** — every response is classified as a signal, a healthy success (2xx/3xx) or neutral.
-   Neutral responses (errors, Cloudflare challenges with `cf-mitigated`, unrelated 4xx/5xx) never
-   trigger or relax throttling. Conditional rules can require a header or body substring (e.g.
+   Neutral responses never trigger throttling. Ordinary client errors such as 400, 401 and 404
+   count toward recovery. 403, 408, 425, 429, 5xx and Cloudflare challenges (`cf-mitigated`) do
+   not. Conditional rules can require a header or body substring (e.g.
    `403 + x-amzn-waf-action: block`, `503 + Server: nginx`), and `RateLimit-Remaining: 0` can
    trigger proactive pacing.
 2. **Arm / coalesce** — the first signal on a host arms it with the initial delay and, when
@@ -43,7 +44,7 @@ bundle timing values **and** vendor-appropriate conditional trigger rules:
 
 | Model | Vendors | Behavior | Preset |
 |---|---|---|---|
-| Fixed penalty box | Cloudflare (mitigation timeout), F5 DoS (prevention duration), Imperva | Every request is blocked for the announced period; wait out `Retry-After` | **Penalty Box** — 429 + Cloudflare-qualified 403/503 |
+| Fixed penalty box | Cloudflare (mitigation timeout), F5 DoS (prevention duration), Imperva | Every request is blocked for the announced period; wait out `Retry-After` | **Penalty Box** — 429 + 403/503 with `error code: 1015`, a rate limit page or `Retry-After` |
 | Sliding window | AWS WAF (60–600 s trailing window, default 403), API Gateway | Block persists while the trailing rate stays over threshold; recovery must stay slow long enough | **Sliding Window** — 429 + `403/x-amzn-waf-action` + API Gateway rules |
 | Leaky/token bucket | nginx `limit_req` (default 503), F5 rate-limit policies, API Gateway | Excess drains steadily; a small, fast backoff recovers quickly | **Leaky Bucket** — 429 + `503/Server: nginx` + API Gateway rules |
 | Unknown / mixed | — | Middle-ground defaults | **Balanced** — 429 |

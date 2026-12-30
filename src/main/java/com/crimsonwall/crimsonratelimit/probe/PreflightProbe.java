@@ -32,6 +32,7 @@ import java.net.URISyntaxException;
 import java.util.Locale;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.model.Model;
 import org.parosproxy.paros.network.ConnectionParam;
 import org.parosproxy.paros.network.HttpMessage;
@@ -98,6 +99,10 @@ public final class PreflightProbe {
         if (!extension.isThrottlingEnabled()) {
             return errorResult(
                     url, "", method, 0, maxAttempts, startedAt, "Throttling is disabled");
+        }
+        Control.Mode mode = extension.getZapMode();
+        if (mode == Control.Mode.safe) {
+            return errorResult(url, "", method, 0, maxAttempts, startedAt, "ZAP is in Safe mode");
         }
 
         URI uri;
@@ -203,7 +208,13 @@ public final class PreflightProbe {
                 error = "Host excluded";
                 break;
             }
-            if (policy.onlyInScope && !extension.isInScope(msg)) {
+            boolean needsScope =
+                    policy.onlyInScope || extension.getZapMode() == Control.Mode.protect;
+            if (extension.getZapMode() == Control.Mode.safe) {
+                error = "ZAP is in Safe mode";
+                break;
+            }
+            if (needsScope && !extension.isInScope(msg)) {
                 error = "URL outside ZAP scope";
                 break;
             }

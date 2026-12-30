@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Fixed
+
+- The delay now grows with many scan threads. The send time is taken after the pacing wait.
+- A rate limit reset header alone is no longer a signal. Only `Retry-After` arms that trigger.
+- The Penalty Box preset needs a block marker or `Retry-After` for 403 and 503.
+- Client errors such as 400, 401 and 404 now let the delay decay.
+- A stopped active scan or spider, and Safe mode, end the pacing waits.
+- A delay change no longer leaves old slots in the queue.
+- The preflight probe refuses Safe mode and requires scope in Protected mode.
+- Smaller fixes: no error log in daemon mode, probe scheme for HTTPS hosts, alert reset on a new session, recovery shown in observe-only mode.
+
 - Deep ZAP integration/detection pass: ZAP event-bus publisher (`crimsonratelimit` publisher with
   host/probe events), Jump-to-History for latest triggering message, opt-in predictive pacing
   from RateLimit/X-RateLimit budget headers, opt-in bounded active preflight probing (manual,

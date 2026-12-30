@@ -49,7 +49,19 @@ public final class InitiatorScope {
      * @return {@code true} when requests on this initiator must wait for a send slot
      */
     public static boolean shouldThrottle(ThrottlePolicy policy, int initiator) {
-        if (policy == null || policy.observeOnly) {
+        return policy != null && !policy.observeOnly && countsForRecovery(policy, initiator);
+    }
+
+    /**
+     * Returns whether a good response on this initiator lowers the delay. Observe-only mode does
+     * not pace, but it must still show the recovery.
+     *
+     * @param policy the active policy
+     * @param initiator the ZAP initiator identifier
+     * @return {@code true} when the initiator is in a paced group
+     */
+    public static boolean countsForRecovery(ThrottlePolicy policy, int initiator) {
+        if (policy == null) {
             return false;
         }
         if (policy.throttleScanners && isScanner(initiator)) {

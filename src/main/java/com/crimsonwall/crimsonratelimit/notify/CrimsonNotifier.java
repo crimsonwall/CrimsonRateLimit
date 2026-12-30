@@ -184,6 +184,10 @@ public class CrimsonNotifier implements EngineListener {
         if (footerLabel != null) {
             return;
         }
+        // In daemon mode, View.getSingleton() logs an error with a stack trace.
+        if (!View.isInitialised()) {
+            return;
+        }
         try {
             View view = View.getSingleton();
             if (view == null) {

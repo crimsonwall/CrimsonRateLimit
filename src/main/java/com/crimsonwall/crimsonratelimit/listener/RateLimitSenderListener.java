@@ -29,8 +29,10 @@ import com.crimsonwall.crimsonratelimit.throttle.InitiatorScope;
 import com.crimsonwall.crimsonratelimit.throttle.RateLimitEngine;
 import com.crimsonwall.crimsonratelimit.throttle.ThrottlePolicy;
 import java.awt.EventQueue;
+import java.util.concurrent.atomic.AtomicLong;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.parosproxy.paros.control.Control;
 import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.zap.network.HttpSenderListener;
@@ -77,6 +79,27 @@ public class RateLimitSenderListener implements HttpSenderListener {
 
     private final ThreadLocal<SendContext> sendContext = new ThreadLocal<>();
 
+    // Each counter grows when its waiting threads must stop waiting.
+    private final AtomicLong scannerReleases = new AtomicLong();
+    private final AtomicLong spiderReleases = new AtomicLong();
+
+    /** Releases the threads of a stopped active scan. */
+    public void releaseScannerWaits() {
+        scannerReleases.incrementAndGet();
+    }
+
+    /** Releases the threads of a stopped spider scan. */
+    public void releaseSpiderWaits() {
+        spiderReleases.incrementAndGet();
+    }
+
+    private long releaseCount(int initiator) {
+        if (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR) {
+            return scannerReleases.get();
+        }
+        return initiator == HttpSender.SPIDER_INITIATOR ? spiderReleases.get() : 0L;
+    }
+
     /**
      * Creates the listener.
      *
@@ -98,12 +121,19 @@ public class RateLimitSenderListener implements HttpSenderListener {
         }
         String host = extension.hostKey(msg);
         RateLimitEngine engine = extension.getEngine();
-        long sentAt =
-                engine != null
-                        ? engine.currentTimeMillis()
-                        : System.currentTimeMillis();
-        sendContext.set(new SendContext(host, sentAt));
+        try {
+            pace(msg, initiator, engine, host);
+        } finally {
+            // Take the send time after the wait. A time from before the wait looks stale.
+            // Set it last, because a probe request can replace the thread-local value.
+            long sentAt =
+                    engine != null ? engine.currentTimeMillis() : System.currentTimeMillis();
+            sendContext.set(new SendContext(host, sentAt));
+        }
+    }
 
+    /** Waits until the request can be sent. */
+    private void pace(HttpMessage msg, int initiator, RateLimitEngine engine, String host) {
         if (!extension.isThrottlingEnabled() || msg.getRequestHeader() == null) {
             return;
         }
@@ -124,13 +154,17 @@ public class RateLimitSenderListener implements HttpSenderListener {
         PreflightProbeService probeService = extension.getProbeService();
         if (probeService != null) {
             probeService.maybeAutoProbe(msg, host, policy, initiator);
-            // A nested probe request/response may have replaced the thread-local context.
-            sendContext.set(new SendContext(host, sentAt));
         }
 
         RateLimitEngine.SlotReservation reservation = null;
         long deadline = 0L;
+        long releases = releaseCount(initiator);
         while (true) {
+            // A stopped scan or Safe mode ends the wait. A listener cannot cancel the request.
+            if (releaseCount(initiator) != releases
+                    || extension.getZapMode() == Control.Mode.safe) {
+                return;
+            }
             policy = engine.getPolicy();
             if (!extension.isThrottlingEnabled()
                     || policy == null
@@ -212,7 +246,7 @@ public class RateLimitSenderListener implements HttpSenderListener {
                         policy.triggerOnRetryAfter,
                         policy.triggerOnRateLimitHeaders);
 
-        boolean successEligible = InitiatorScope.shouldThrottle(policy, initiator);
+        boolean successEligible = InitiatorScope.countsForRecovery(policy, initiator);
         engine.onResponse(host, signal, sentAt, successEligible);
 
         if (policy.predictiveHeadersEnabled
