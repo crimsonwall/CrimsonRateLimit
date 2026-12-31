@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Predictive pacing keeps the spacing when the quota falls. Waiting threads no longer go one by one at once.
+- A stopped scan releases waiting threads only when no other scan of the same type runs.
+- Safe mode releases only active scan and spider threads. Proxied traffic keeps its pacing.
+
 ## [0.1.1] - 2026-12-30
 
 ### Fixed

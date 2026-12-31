@@ -223,11 +223,7 @@ public final class HostState {
             if (cooldown > 0) {
                 banUntil = Math.max(banUntil, now + cooldown);
             }
-            // Waiting threads reserve again, so replace their queued slots with one new spacing.
-            nextAllowedAt =
-                    nextAllowedAt > now
-                            ? Math.max(banUntil, now + currentDelayMs)
-                            : Math.max(nextAllowedAt, banUntil);
+            spaceQueue(now);
             version++;
             lock.notifyAll();
         }
@@ -420,7 +416,7 @@ public final class HostState {
                 successStreak = 0;
                 lastActivityAt = now;
                 if (changed) {
-                    nextAllowedAt = Math.max(now, banUntil);
+                    spaceQueue(now);
                     version++;
                     lock.notifyAll();
                 }
@@ -437,7 +433,7 @@ public final class HostState {
             recommended = policy.clampDelay(recommended);
             if (currentDelayMs <= 0 || recommended > currentDelayMs) {
                 currentDelayMs = recommended;
-                nextAllowedAt = Math.max(now, banUntil);
+                spaceQueue(now);
                 lastActivityAt = now;
                 version++;
                 lock.notifyAll();
@@ -571,6 +567,15 @@ public final class HostState {
         synchronized (lock) {
             return lastActivityAt;
         }
+    }
+
+    // Waiting threads reserve again after a change. Keep one spacing before the first new slot.
+    // A slot at "now" would let one waiter go after each response. The caller holds the lock.
+    private void spaceQueue(long now) {
+        nextAllowedAt =
+                nextAllowedAt > now
+                        ? Math.max(banUntil, now + currentDelayMs)
+                        : Math.max(nextAllowedAt, banUntil);
     }
 
     private long cooldownFor(ThrottlePolicy policy, RateLimitSignal signal) {

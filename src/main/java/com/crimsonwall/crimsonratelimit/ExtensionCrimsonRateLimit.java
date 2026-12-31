@@ -48,6 +48,7 @@ import org.parosproxy.paros.network.HttpMessage;
 import org.parosproxy.paros.network.HttpSender;
 import org.zaproxy.zap.ZAP;
 import org.zaproxy.zap.eventBus.EventConsumer;
+import org.zaproxy.zap.model.ScanController;
 import org.zaproxy.zap.model.ScanEventPublisher;
 import org.zaproxy.zap.utils.DisplayUtils;
 
@@ -72,6 +73,8 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
             "org.zaproxy.zap.extension.ascan.ActiveScanEventPublisher";
     private static final String SPIDER_PUBLISHER =
             "org.zaproxy.addon.spider.SpiderEventPublisher";
+    private static final String ASCAN_EXTENSION = "ExtensionActiveScan";
+    private static final String SPIDER_EXTENSION = "ExtensionSpider2";
     private static final int MAX_SCHEMES = 10_000;
 
     // Scheme by host key, for the probe action in the panel.
@@ -201,13 +204,11 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         scanStopConsumer =
                 event -> {
                     RateLimitSenderListener listener = senderListener;
-                    if (listener == null) {
-                        return;
-                    }
-                    if (event.getPublisher().getPublisherName().startsWith(ASCAN_PUBLISHER)) {
-                        listener.releaseScannerWaits();
-                    } else {
-                        listener.releaseSpiderWaits();
+                    if (listener != null) {
+                        onScanStopped(
+                                listener,
+                                event.getPublisher().getPublisherName(),
+                                event.getParameters());
                     }
                 };
         for (String publisher : new String[] {ASCAN_PUBLISHER, SPIDER_PUBLISHER}) {
@@ -215,6 +216,50 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
                     .registerConsumer(
                             scanStopConsumer, publisher, ScanEventPublisher.SCAN_STOPPED_EVENT);
         }
+    }
+
+    /**
+     * Releases the waiting threads of a stopped scan. A waiting thread does not know its scan. The
+     * threads are released only when no other scan of the same type runs.
+     *
+     * @param listener the listener that holds the waiting threads
+     * @param publisher the name of the event publisher
+     * @param parameters the event parameters, or {@code null}
+     */
+    public void onScanStopped(
+            RateLimitSenderListener listener, String publisher, Map<String, String> parameters) {
+        boolean activeScan = publisher.startsWith(ASCAN_PUBLISHER);
+        String id = parameters == null ? null : parameters.get(ScanEventPublisher.SCAN_ID);
+        if (otherScanRuns(activeScan ? ASCAN_EXTENSION : SPIDER_EXTENSION, id)) {
+            return;
+        }
+        if (activeScan) {
+            listener.releaseScannerWaits();
+        } else {
+            listener.releaseSpiderWaits();
+        }
+    }
+
+    /**
+     * Returns whether a scan other than the stopped scan runs. Without an answer it returns
+     * {@code true}, because a release could send requests into a ban.
+     *
+     * @param extensionName the extension that controls the scans
+     * @param stoppedId the ID of the stopped scan, or {@code null}
+     * @return {@code true} when another scan can have waiting threads
+     */
+    protected boolean otherScanRuns(String extensionName, String stoppedId) {
+        Control control = Control.getSingleton();
+        if (control == null
+                || !(control.getExtensionLoader().getExtension(extensionName)
+                        instanceof ScanController<?> controller)) {
+            return true;
+        }
+        return controller.getActiveScans().stream()
+                .anyMatch(
+                        scan ->
+                                !String.valueOf(scan.getScanId()).equals(stoppedId)
+                                        && !scan.isStopped());
     }
 
     /**

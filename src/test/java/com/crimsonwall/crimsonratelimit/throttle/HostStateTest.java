@@ -391,4 +391,70 @@ class HostStateTest {
             previousSlot = slot;
         }
     }
+
+    // A falling quota must not give a waiting thread a slot at once.
+    @Test
+    void aGrowingQuotaDelayKeepsTheSpacingOfTheQueue() {
+        ThrottlePolicy policy =
+                new ThrottlePolicy.Builder().jitterPercent(0).predictiveHeadersEnabled(true).build();
+        HostState state = new HostState();
+        state.applyQuotaHint(policy, 100, 20, 10_000, 1_000);
+        state.acquireSlot(policy, 1_000);
+        state.acquireSlot(policy, 1_000);
+        state.applyQuotaHint(policy, 100, 10, 10_000, 1_050);
+        long delay = state.snapshot("crimsonwall.com:443", 1_050).currentDelayMs();
+        assertEquals(delay, state.acquireSlot(policy, 1_050));
+        assertEquals(2 * delay, state.acquireSlot(policy, 1_050));
+    }
+
+    @Test
+    void waitingThreadsDoNotBurstWhileTheQuotaFalls() throws Exception {
+        ThrottlePolicy policy =
+                new ThrottlePolicy.Builder().jitterPercent(0).predictiveHeadersEnabled(true).build();
+        RateLimitEngine engine = new RateLimitEngine(policy, RateLimitEngine.SYSTEM_TIME);
+        String host = "crimsonwall.com:443";
+        java.util.concurrent.atomic.AtomicInteger remaining =
+                new java.util.concurrent.atomic.AtomicInteger(20);
+        java.util.concurrent.atomic.AtomicInteger sent =
+                new java.util.concurrent.atomic.AtomicInteger();
+        engine.onQuotaHint(host, 100, remaining.get(), 10_000);
+        long end = System.currentTimeMillis() + 2_000;
+        List<Thread> threads = new ArrayList<>();
+        for (int i = 0; i < 10; i++) {
+            Thread thread =
+                    new Thread(
+                            () -> {
+                                while (System.currentTimeMillis() < end) {
+                                    RateLimitEngine.SlotReservation slot =
+                                            engine.reserveSlotToken(host);
+                                    long deadline = System.currentTimeMillis() + slot.waitMs();
+                                    while (System.currentTimeMillis() < deadline
+                                            && engine.isReservationValid(host, slot)) {
+                                        engine.awaitReservationChange(host, slot, 20);
+                                    }
+                                    if (!engine.isReservationValid(host, slot)) {
+                                        continue;
+                                    }
+                                    if (System.currentTimeMillis() >= end) {
+                                        return;
+                                    }
+                                    sent.incrementAndGet();
+                                    try {
+                                        Thread.sleep(50);
+                                    } catch (InterruptedException e) {
+                                        return;
+                                    }
+                                    engine.onQuotaHint(host, 100, remaining.decrementAndGet(), 10_000);
+                                }
+                            });
+            thread.setDaemon(true);
+            threads.add(thread);
+            thread.start();
+        }
+        for (Thread thread : threads) {
+            thread.join(10_000);
+        }
+        // The delay is 525 ms or more, so 2 seconds give about 4 requests.
+        assertTrue(sent.get() <= 6, "sent " + sent.get());
+    }
 }

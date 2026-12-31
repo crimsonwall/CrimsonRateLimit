@@ -132,6 +132,13 @@ public class RateLimitSenderListener implements HttpSenderListener {
         }
     }
 
+    // Safe mode ends the waits of attack traffic only. Proxied browsing keeps its pacing.
+    private boolean isStoppedBySafeMode(int initiator) {
+        return (initiator == HttpSender.ACTIVE_SCANNER_INITIATOR
+                        || initiator == HttpSender.SPIDER_INITIATOR)
+                && extension.getZapMode() == Control.Mode.safe;
+    }
+
     /** Waits until the request can be sent. */
     private void pace(HttpMessage msg, int initiator, RateLimitEngine engine, String host) {
         if (!extension.isThrottlingEnabled() || msg.getRequestHeader() == null) {
@@ -161,8 +168,7 @@ public class RateLimitSenderListener implements HttpSenderListener {
         long releases = releaseCount(initiator);
         while (true) {
             // A stopped scan or Safe mode ends the wait. A listener cannot cancel the request.
-            if (releaseCount(initiator) != releases
-                    || extension.getZapMode() == Control.Mode.safe) {
+            if (releaseCount(initiator) != releases || isStoppedBySafeMode(initiator)) {
                 return;
             }
             policy = engine.getPolicy();
