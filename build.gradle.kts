@@ -10,7 +10,7 @@ plugins {
 description = "Adaptive 429-aware request pacing for ZAP scans."
 
 zapAddOn {
-    addOnName.set("CrimsonRateLimit")
+    addOnName.set("Crimson Rate Limit")
     addOnStatus.set(AddOnStatus.BETA)
 
     manifest {

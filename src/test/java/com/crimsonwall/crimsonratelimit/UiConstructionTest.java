@@ -17,6 +17,8 @@
  */
 package com.crimsonwall.crimsonratelimit;
 
+import org.zaproxy.zap.utils.ZapXmlConfiguration;
+import org.parosproxy.paros.model.OptionsParam;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -100,6 +102,35 @@ class UiConstructionTest {
         return extension;
     }
 
+    // ZAP gives each options page the full option set, not the part of one add-on.
+    private static OptionsParam optionsWith(CrimsonRateLimitParam param) {
+        param.load(new ZapXmlConfiguration());
+        OptionsParam options = new OptionsParam();
+        options.addParamSet(param);
+        return options;
+    }
+
+    // The page must read from the part of the set, and it must write back to it.
+    @Test
+    void theOptionsPageReadsAndWritesThePartOfTheFullSet() throws Exception {
+        SwingUtilities.invokeAndWait(
+                () -> {
+                    ExtensionCrimsonRateLimit extension = hooked();
+                    try {
+                        OptionsCrimsonRateLimitPanel options = extension.getOptionsPanel();
+                        CrimsonRateLimitParam param = new CrimsonRateLimitParam();
+                        OptionsParam all = optionsWith(param);
+                        param.setExcludedHosts("crimsonwall.com");
+                        options.initParam(all);
+                        param.setExcludedHosts("");
+                        assertDoesNotThrow(() -> options.saveParam(all));
+                        assertEquals("crimsonwall.com", param.getExcludedHosts());
+                    } finally {
+                        extension.unload();
+                    }
+                });
+    }
+
     @Test
     void everyPanelIsBuiltAndTheOptionsRoundTrip() throws Exception {
         UIManager.getDefaults();
@@ -108,10 +139,10 @@ class UiConstructionTest {
                     ExtensionCrimsonRateLimit extension = hooked();
                     try {
                         OptionsCrimsonRateLimitPanel options = extension.getOptionsPanel();
-                        CrimsonRateLimitParam param = new CrimsonRateLimitParam();
-                        options.initParam(param);
-                        assertDoesNotThrow(() -> options.validateParam(param));
-                        assertDoesNotThrow(() -> options.saveParam(param));
+                        OptionsParam all = optionsWith(new CrimsonRateLimitParam());
+                        options.initParam(all);
+                        assertDoesNotThrow(() -> options.validateParam(all));
+                        assertDoesNotThrow(() -> options.saveParam(all));
                         assertNoMissingText(options);
                         assertNoMissingText(extension.getStatusPanel());
                     } finally {
@@ -128,9 +159,10 @@ class UiConstructionTest {
                     try {
                         OptionsCrimsonRateLimitPanel options = extension.getOptionsPanel();
                         CrimsonRateLimitParam param = new CrimsonRateLimitParam();
+                        OptionsParam all = optionsWith(param);
                         for (String profile : Profiles.selectableNames()) {
                             param.setProfile(profile);
-                            options.initParam(param);
+                            options.initParam(all);
                         }
                         // A step or typed text gives a new value. Each listener must accept it.
                         for (Component component : tree(options, new ArrayList<>())) {
@@ -141,7 +173,7 @@ class UiConstructionTest {
                                 }
                             }
                         }
-                        assertDoesNotThrow(() -> options.saveParam(param));
+                        assertDoesNotThrow(() -> options.saveParam(all));
                     } finally {
                         extension.unload();
                     }

@@ -88,7 +88,7 @@ public class CrimsonEventPublisher implements EventPublisher, EngineListener {
                 registered = true;
             }
         } catch (Throwable t) {
-            LOGGER.debug("Could not register CrimsonRateLimit event publisher: {}", t.getMessage());
+            LOGGER.debug("Could not register Crimson Rate Limit event publisher: {}", t.getMessage());
         }
     }
 
@@ -199,7 +199,7 @@ public class CrimsonEventPublisher implements EventPublisher, EngineListener {
                         .publishSyncEvent(this, new Event(this, eventType, null, params));
             }
         } catch (Throwable t) {
-            LOGGER.debug("Could not publish CrimsonRateLimit event {}: {}", eventType, t.getMessage());
+            LOGGER.debug("Could not publish Crimson Rate Limit event {}: {}", eventType, t.getMessage());
         }
     }
 }

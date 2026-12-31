@@ -17,6 +17,7 @@
  */
 package com.crimsonwall.crimsonratelimit.ui;
 
+import org.zaproxy.zap.utils.ZapHtmlLabel;
 import com.crimsonwall.crimsonratelimit.ExtensionCrimsonRateLimit;
 import com.crimsonwall.crimsonratelimit.config.CrimsonRateLimitParam;
 import com.crimsonwall.crimsonratelimit.detect.TriggerRule;
@@ -407,9 +408,10 @@ public class CrimsonRateLimitPanel extends AbstractPanel implements EngineListen
         cardsPanel.add(scrollPane, "table");
 
         JPanel emptyPanel = new JPanel(new BorderLayout());
-        emptyLabel = new JLabel(
-                Constant.messages.getString("crimsonratelimit.panel.empty"),
-                JLabel.CENTER);
+        // The text is fixed. ZAP shows HTML only in this label type.
+        emptyLabel =
+                new ZapHtmlLabel(Constant.messages.getString("crimsonratelimit.panel.empty"));
+        emptyLabel.setHorizontalAlignment(JLabel.CENTER);
         emptyLabel.setForeground(UiTheme.mutedForeground());
         emptyLabel.setBorder(BorderFactory.createEmptyBorder(24, 24, 24, 24));
         emptyPanel.add(emptyLabel, BorderLayout.CENTER);

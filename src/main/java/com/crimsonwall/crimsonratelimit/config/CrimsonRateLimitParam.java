@@ -211,7 +211,7 @@ public class CrimsonRateLimitParam extends AbstractParam {
         tagHistory = config.getBoolean(TAG_HISTORY_KEY, DEFAULT_TAG_HISTORY);
         profile = config.getString(PROFILE_KEY, DEFAULT_PROFILE);
 
-        LOGGER.debug("CrimsonRateLimit config loaded: enabled={}, codes={}", enabled,
+        LOGGER.debug("Crimson Rate Limit config loaded: enabled={}, codes={}", enabled,
                 triggerCodes);
     }
 

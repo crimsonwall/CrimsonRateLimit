@@ -1,4 +1,4 @@
-# CrimsonRateLimit
+# Crimson Rate Limit
 
 A [ZAP](https://www.zaproxy.org/) add-on that detects rate-limit responses (HTTP 429 and
 configurable conditional rules) and **adaptively increases the spacing between automated scan
@@ -11,7 +11,7 @@ Part of the CrimsonWall plugin family (`crimsonsocks`, `crimsonjwt`, `crimsoncap
 Active scans, spiders and fuzzers generate far more traffic than a human browser. WAFs and API
 gateways respond by throttling (429), banning, or silently degrading the scan — results turn to
 garbage and, on aggressive WAFs, the source IP can end up banned for the rest of the engagement.
-CrimsonRateLimit keeps scans alive by backing off automatically and recovering automatically.
+Crimson Rate Limit keeps scans alive by backing off automatically and recovering automatically.
 
 Nothing is paced until a rate-limit response is actually observed: an unthrottled scan runs at
 full speed with effectively zero overhead.
@@ -53,7 +53,7 @@ Phantom 429s: some anti-bot systems (notably Akamai) return 429 even at low requ
 fingerprint block. No amount of waiting clears it — the backoff is capped, so the scan degrades
 but continues instead of stalling permanently.
 
-## Configuration (Tools → Options → CrimsonRateLimit)
+## Configuration (Tools → Options → Crimson Rate Limit)
 
 Organised into tabs with descriptions, previews and strict validation:
 
@@ -82,7 +82,7 @@ All values persist in ZAP's `config.xml` via `AbstractParam`.
 
 ## Status panel
 
-The **CrimsonRateLimit** tab shows summary cards (tracked hosts, throttled, cooling, signals,
+The **Crimson Rate Limit** tab shows summary cards (tracked hosts, throttled, cooling, signals,
 paced requests) and one row per host: colored state badge (Not throttled / Throttled / Cooling /
 Paused), current delay, countdown cooldown, recovery progress, signal and paced-request counts,
 relative last-signal time, vendor (with suggested preset tooltip) and last status code. A timer
@@ -120,7 +120,7 @@ untranslated keys.
   `excludedHosts`, `zapAlertsEnabled`, `notificationsEnabled`, `predictiveHeadersEnabled` and
   the `probe*` settings)
 
-CrimsonRateLimit also publishes state transitions and probe results on ZAP's event bus under the
+Crimson Rate Limit also publishes state transitions and probe results on ZAP's event bus under the
 publisher name `crimsonratelimit` (`host.armed`, `host.cooldown`, `host.signals`, `host.quota`,
 `host.override`, `policy.changed`, `hosts.cleared`, `probe.completed`, …) so scripts, add-ons and
 automation can react without polling.
@@ -128,7 +128,7 @@ automation can react without polling.
 ## Relationship to ZAP's static Rate Limits
 
 The `network` add-on ships static per-host request-rate caps (Network → Rate Limits).
-CrimsonRateLimit is complementary: it changes nothing until a rate-limit signal is observed, then
+Crimson Rate Limit is complementary: it changes nothing until a rate-limit signal is observed, then
 auto-tunes per host. If both are configured, both apply (the effective rate is the slower of the
 two).
 

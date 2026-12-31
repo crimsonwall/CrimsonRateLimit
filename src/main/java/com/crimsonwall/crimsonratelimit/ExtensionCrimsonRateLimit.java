@@ -189,12 +189,12 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         try {
             this.apiImplementor = new CrimsonRateLimitAPI(this);
             extensionHook.addApiImplementor(apiImplementor);
-            LOGGER.info("CrimsonRateLimit API registered");
+            LOGGER.info("Crimson Rate Limit API registered");
         } catch (RuntimeException e) {
             LOGGER.warn("Failed to register API", e);
         }
 
-        LOGGER.info("CrimsonRateLimit extension hooked successfully");
+        LOGGER.info("Crimson Rate Limit extension hooked successfully");
     }
 
     // Builds all user interface parts. A test calls this method without a window.
@@ -380,7 +380,7 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         apiImplementor = null;
         param = null;
 
-        LOGGER.info("CrimsonRateLimit extension unloaded");
+        LOGGER.info("Crimson Rate Limit extension unloaded");
     }
 
     /**

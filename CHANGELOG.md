@@ -1,9 +1,17 @@
 # Changelog
 
-## Unreleased
+## [0.1.2] - 2026-12-31
+
+### Changed
+
+- The add-on display name now reads "Crimson Rate Limit" (a space after "Crimson") everywhere it is shown: menus, tabs, dialogs, help and the options title.
 
 ### Fixed
 
+- The options page loads, and the ZAP Options **OK** button works. Both failed with a `ClassCastException`.
+- The options page fits the options window. Long text wraps and tabs scroll.
+- The scanner list moved from the check box label to the text below it.
+- The empty host table text shows as formatted text, not as HTML source.
 - The add-on loads in the ZAP desktop app. The options panel stopped the load with a `ClassCastException`.
 - The **Override** dialog applies its values. It failed with the same `ClassCastException`.
 - A stopped active scan no longer releases waiting threads in Attack mode.

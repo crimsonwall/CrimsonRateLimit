@@ -50,6 +50,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import org.parosproxy.paros.Constant;
+import org.parosproxy.paros.model.OptionsParam;
 import org.parosproxy.paros.view.AbstractParamPanel;
 
 /**
@@ -77,10 +78,10 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
     private JCheckBox enabledCheckbox;
     private JCheckBox observeOnlyCheckbox;
     private JComboBox<String> profileCombo;
-    private JLabel presetDescriptionLabel;
+    private WrapText presetDescriptionLabel;
     private JLabel presetStatusLabel;
     private JButton resetToPresetButton;
-    private JLabel presetRulesPreviewLabel;
+    private WrapText presetRulesPreviewLabel;
     private JCheckBox tagHistoryCheckbox;
     private JCheckBox zapAlertsCheckbox;
     private JCheckBox notificationsCheckbox;
@@ -115,7 +116,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
     private JLabel initialPreview;
     private JLabel maxPreview;
     private JLabel minPreview;
-    private JLabel timelinePreviewLabel;
+    private WrapText timelinePreviewLabel;
 
     private JCheckBox honorRetryAfterCheckbox;
     private JSpinner retryAfterMultiplierSpinner;
@@ -144,19 +145,19 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
         setLayout(new BorderLayout());
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab(
-                msg("crimsonratelimit.options.tab.general"), createGeneralPanel());
+                msg("crimsonratelimit.options.tab.general"), scrollable(createGeneralPanel()));
         tabs.addTab(
-                msg("crimsonratelimit.options.detection.title"), createDetectionPanel());
+                msg("crimsonratelimit.options.detection.title"), scrollable(createDetectionPanel()));
         tabs.addTab(
-                msg("crimsonratelimit.options.targets.title"), createTargetsPanel());
+                msg("crimsonratelimit.options.targets.title"), scrollable(createTargetsPanel()));
         tabs.addTab(
-                msg("crimsonratelimit.options.timing.title"), createTimingPanel());
+                msg("crimsonratelimit.options.timing.title"), scrollable(createTimingPanel()));
         tabs.addTab(
-                msg("crimsonratelimit.options.cooldown.title"), createCooldownPanel());
+                msg("crimsonratelimit.options.cooldown.title"), scrollable(createCooldownPanel()));
         tabs.addTab(
-                msg("crimsonratelimit.options.tab.probing"), createProbingPanel());
+                msg("crimsonratelimit.options.tab.probing"), scrollable(createProbingPanel()));
         tabs.addTab(
-                msg("crimsonratelimit.options.tab.advanced"), createAdvancedPanel());
+                msg("crimsonratelimit.options.tab.advanced"), scrollable(createAdvancedPanel()));
         add(tabs, BorderLayout.CENTER);
     }
 
@@ -164,6 +165,14 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
         return args.length == 0
                 ? Constant.messages.getString(key)
                 : Constant.messages.getString(key, args);
+    }
+
+    /** Puts a tab in a scroll pane. A small window then keeps all parts in reach. */
+    private static javax.swing.JScrollPane scrollable(JPanel panel) {
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(panel);
+        scroll.setBorder(null);
+        scroll.getVerticalScrollBar().setUnitIncrement(16);
+        return scroll;
     }
 
     private static JPanel formPanel() {
@@ -185,8 +194,12 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
             gbc.weightx = 0.0;
             gbc.fill = GridBagConstraints.NONE;
             panel.add(label, gbc);
+            gbc.gridx = 1;
+        } else {
+            // A field without a label gets the full width. Long text then fits the window.
+            gbc.gridx = 0;
+            gbc.gridwidth = 3;
         }
-        gbc.gridx = 1;
         gbc.weightx = 1.0;
         gbc.fill = GridBagConstraints.HORIZONTAL;
         panel.add(field, gbc);
@@ -213,7 +226,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
     }
 
     private static int addHintRow(JPanel panel, int row, String key) {
-        JLabel label = new JLabel(msg(key));
+        WrapText label = new WrapText(msg(key));
         label.setForeground(UiTheme.mutedForeground());
         return addFullRow(panel, row, label);
     }
@@ -270,7 +283,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
                 });
         row = addRow(panel, row, "crimsonratelimit.options.profile", profileCombo, null);
 
-        presetDescriptionLabel = new JLabel();
+        presetDescriptionLabel = new WrapText("");
         presetDescriptionLabel.setForeground(UiTheme.mutedForeground());
         row = addFullRow(panel, row, presetDescriptionLabel);
 
@@ -365,7 +378,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
         usePresetRulesCheckbox.addActionListener(e -> updatePresetPresentation());
         row = addRow(panel, row, null, usePresetRulesCheckbox, null);
 
-        presetRulesPreviewLabel = new JLabel();
+        presetRulesPreviewLabel = new WrapText("");
         stylePreview(presetRulesPreviewLabel);
         row = addFullRow(panel, row, presetRulesPreviewLabel);
 
@@ -483,7 +496,8 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
                 row,
                 "crimsonratelimit.options.timing.multiplier",
                 multiplierSpinner,
-                new JLabel(msg("crimsonratelimit.options.timing.multiplier.hint")));
+                null);
+        row = addHintRow(panel, row, "crimsonratelimit.options.timing.multiplier.hint");
         row = addRow(
                 panel,
                 row,
@@ -501,15 +515,17 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
                 row,
                 "crimsonratelimit.options.timing.successThreshold",
                 successThresholdSpinner,
-                new JLabel(msg("crimsonratelimit.options.timing.successThreshold.hint")));
+                null);
+        row = addHintRow(panel, row, "crimsonratelimit.options.timing.successThreshold.hint");
         row = addRow(
                 panel,
                 row,
                 "crimsonratelimit.options.timing.decayDivisor",
                 decayDivisorSpinner,
-                new JLabel(msg("crimsonratelimit.options.timing.decayDivisor.hint")));
+                null);
+        row = addHintRow(panel, row, "crimsonratelimit.options.timing.decayDivisor.hint");
 
-        timelinePreviewLabel = new JLabel();
+        timelinePreviewLabel = new WrapText("");
         timelinePreviewLabel.setForeground(UiTheme.mutedForeground());
         row = addFullRow(panel, row, timelinePreviewLabel);
         row = addHintRow(panel, row, "crimsonratelimit.options.timing.hint");
@@ -576,7 +592,8 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
                 row,
                 "crimsonratelimit.options.cooldown.jitter",
                 jitterSpinner,
-                new JLabel(msg("crimsonratelimit.options.cooldown.jitter.hint")));
+                null);
+        row = addHintRow(panel, row, "crimsonratelimit.options.cooldown.jitter.hint");
         row = addHintRow(panel, row, "crimsonratelimit.options.cooldown.hint");
 
         for (JSpinner spinner :
@@ -598,7 +615,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
         JPanel panel = formPanel();
         int row = 0;
 
-        JLabel warning = new JLabel(msg("crimsonratelimit.options.probing.warning"));
+        WrapText warning = new WrapText(msg("crimsonratelimit.options.probing.warning"));
         warning.setForeground(UiTheme.blend(UiTheme.labelForeground(), UiTheme.panelBackground(), 0.2));
         row = addFullRow(panel, row, warning);
 
@@ -704,7 +721,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
                         Long.valueOf(step)));
     }
 
-    private static void stylePreview(JLabel label) {
+    private static void stylePreview(javax.swing.JComponent label) {
         label.setForeground(UiTheme.mutedForeground());
     }
 
@@ -896,7 +913,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
     }
 
     private void resetToDefaults() {
-        initParam(new CrimsonRateLimitParam());
+        showParam(new CrimsonRateLimitParam());
     }
 
     private void exportSettings() {
@@ -922,7 +939,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
         CrimsonRateLimitParam snapshot = new CrimsonRateLimitParam();
         writeControlsTo(snapshot);
         try (OutputStream out = Files.newOutputStream(file.toPath())) {
-            snapshot.toProperties().store(out, "CrimsonRateLimit settings");
+            snapshot.toProperties().store(out, "Crimson Rate Limit settings");
             JOptionPane.showMessageDialog(
                     this,
                     msg("crimsonratelimit.options.exportSettings.saved", file.getName()),
@@ -954,7 +971,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
                     JOptionPane.ERROR_MESSAGE);
             return;
         }
-        initParam(CrimsonRateLimitParam.fromProperties(props));
+        showParam(CrimsonRateLimitParam.fromProperties(props));
         JOptionPane.showMessageDialog(
                 this,
                 msg("crimsonratelimit.options.importSettings.loaded"),
@@ -964,7 +981,16 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
 
     @Override
     public void initParam(Object obj) {
-        CrimsonRateLimitParam param = (CrimsonRateLimitParam) obj;
+        showParam(paramSet(obj));
+    }
+
+    /** ZAP gives the full option set. This returns the part for this add-on. */
+    private static CrimsonRateLimitParam paramSet(Object obj) {
+        return ((OptionsParam) obj).getParamSet(CrimsonRateLimitParam.class);
+    }
+
+    /** Shows the values in the controls. */
+    private void showParam(CrimsonRateLimitParam param) {
         loading = true;
         try {
             enabledCheckbox.setSelected(param.isEnabled());
@@ -1097,8 +1123,7 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
 
     @Override
     public void saveParam(Object obj) throws Exception {
-        CrimsonRateLimitParam param = (CrimsonRateLimitParam) obj;
-        writeControlsTo(param);
+        writeControlsTo(paramSet(obj));
         extension.applyPolicy();
     }
 }
