@@ -167,6 +167,23 @@ class WaitReleaseTest {
         assertFalse(thread.isAlive());
     }
 
+    // Attack mode threads are not in the scan list, so a scan stop must keep them.
+    @Test
+    void attackModeKeepsTheScannerWaitsOnAScanStop() throws Exception {
+        TestExtension extension = armed();
+        extension.mode = Control.Mode.attack;
+        RateLimitSenderListener listener = new RateLimitSenderListener(extension);
+        Thread thread = waiter(listener);
+        extension.onScanStopped(
+                listener,
+                "org.zaproxy.zap.extension.ascan.ActiveScanEventPublisher",
+                Map.of("scanId", "1"));
+        thread.join(600);
+        assertEquals(true, thread.isAlive(), "Attack mode threads must wait");
+        thread.interrupt();
+        thread.join(3_000);
+    }
+
     @Test
     void probeFollowsTheZapMode() {
         TestExtension extension = new TestExtension();

@@ -4,6 +4,9 @@
 
 ### Fixed
 
+- The add-on loads in the ZAP desktop app. The options panel stopped the load with a `ClassCastException`.
+- The **Override** dialog applies its values. It failed with the same `ClassCastException`.
+- A stopped active scan no longer releases waiting threads in Attack mode.
 - Predictive pacing keeps the spacing when the quota falls. Waiting threads no longer go one by one at once.
 - A stopped scan releases waiting threads only when no other scan of the same type runs.
 - Safe mode releases only active scan and spider threads. Proxied traffic keeps its pacing.

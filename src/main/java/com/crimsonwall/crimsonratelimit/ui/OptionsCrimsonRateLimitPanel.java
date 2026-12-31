@@ -695,7 +695,13 @@ public class OptionsCrimsonRateLimitPanel extends AbstractParamPanel {
     }
 
     private static JSpinner durationSpinner(long min, long max, long step, long value) {
-        return new JSpinner(new SpinnerNumberModel(value, min, max, step));
+        // The values must be objects. Primitive values select the model that holds a Double.
+        return new JSpinner(
+                new SpinnerNumberModel(
+                        Long.valueOf(value),
+                        Long.valueOf(min),
+                        Long.valueOf(max),
+                        Long.valueOf(step)));
     }
 
     private static void stylePreview(JLabel label) {

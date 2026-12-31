@@ -183,9 +183,7 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         extensionHook.addOptionsChangedListener(optionsChangedListener);
 
         if (hasView()) {
-            extensionHook.getHookView().addStatusPanel(getStatusPanel());
-            extensionHook.getHookView().addOptionPanel(getOptionsPanel());
-            engine.addListener(getStatusPanel());
+            addViewComponents(extensionHook);
         }
 
         try {
@@ -197,6 +195,13 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
         }
 
         LOGGER.info("CrimsonRateLimit extension hooked successfully");
+    }
+
+    // Builds all user interface parts. A test calls this method without a window.
+    void addViewComponents(ExtensionHook extensionHook) {
+        extensionHook.getHookView().addStatusPanel(getStatusPanel());
+        extensionHook.getHookView().addOptionPanel(getOptionsPanel());
+        engine.addListener(getStatusPanel());
     }
 
     /** Ends the pacing waits of a scan when ZAP reports that the scan stopped. */
@@ -229,6 +234,11 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
     public void onScanStopped(
             RateLimitSenderListener listener, String publisher, Map<String, String> parameters) {
         boolean activeScan = publisher.startsWith(ASCAN_PUBLISHER);
+        // Attack mode has its own scanner. The scan list does not include it.
+        // Thus a release could send its waiting requests into a ban.
+        if (activeScan && getZapMode() == Control.Mode.attack) {
+            return;
+        }
         String id = parameters == null ? null : parameters.get(ScanEventPublisher.SCAN_ID);
         if (otherScanRuns(activeScan ? ASCAN_EXTENSION : SPIDER_EXTENSION, id)) {
             return;
@@ -255,6 +265,11 @@ public class ExtensionCrimsonRateLimit extends ExtensionAdaptor {
                         instanceof ScanController<?> controller)) {
             return true;
         }
+        return otherScanRuns(controller, stoppedId);
+    }
+
+    // Returns whether the controller has a scan that runs and has a different ID.
+    static boolean otherScanRuns(ScanController<?> controller, String stoppedId) {
         return controller.getActiveScans().stream()
                 .anyMatch(
                         scan ->

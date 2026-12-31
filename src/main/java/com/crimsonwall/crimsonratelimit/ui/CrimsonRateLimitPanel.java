@@ -873,14 +873,9 @@ public class CrimsonRateLimitPanel extends AbstractPanel implements EngineListen
         if (host == null || snapshot == null) {
             return;
         }
-        JSpinner delaySpinner =
-                new JSpinner(
-                        new SpinnerNumberModel(
-                                snapshot.currentDelayMs(), 0L, 3_600_000L, 50L));
+        JSpinner delaySpinner = overrideSpinner(snapshot.currentDelayMs(), 3_600_000L, 50L);
         JSpinner cooldownSpinner =
-                new JSpinner(
-                        new SpinnerNumberModel(
-                                snapshot.cooldownRemainingMs(), 0L, 86_400_000L, 1_000L));
+                overrideSpinner(snapshot.cooldownRemainingMs(), 86_400_000L, 1_000L);
         JPanel form = new JPanel(new GridLayout(0, 2, 8, 6));
         JLabel delayLabel =
                 new JLabel(Constant.messages.getString("crimsonratelimit.panel.override.delay"));
@@ -906,6 +901,24 @@ public class CrimsonRateLimitPanel extends AbstractPanel implements EngineListen
                         host, (Long) delaySpinner.getValue(), (Long) cooldownSpinner.getValue());
             }
         }
+    }
+
+    /**
+     * Makes a spinner for the override dialog. The spinner holds {@code Long} values.
+     *
+     * @param value the current value
+     * @param max the usual largest value
+     * @param step the step size
+     * @return the spinner
+     */
+    static JSpinner overrideSpinner(long value, long max, long step) {
+        // The API can set a value above the usual limit. The model must accept it.
+        return new JSpinner(
+                new SpinnerNumberModel(
+                        Long.valueOf(value),
+                        Long.valueOf(0L),
+                        Long.valueOf(Math.max(max, value)),
+                        Long.valueOf(step)));
     }
 
     private void probeSelectedHost() {
